@@ -37,6 +37,8 @@
   .history li { margin: 2px 0; }
   .row > div, input, select { min-width: 0; }
   @media (max-width: 820px) { .wrap { grid-template-columns: minmax(0, 1fr); padding: 14px; } }
+  .viewing .panel, .viewing #mailBtn, .viewing #shareBtn, .viewing #newBtn, .viewing .history { display: none !important; }
+  .viewing .wrap { grid-template-columns: minmax(0, 820px); justify-content: center; }
   @media print {
     @page { size: A4; margin: 0; }
     body { background: #fff; }
@@ -48,7 +50,7 @@
 </style>
 </head>
 <body>
-<header class="top"><b>AG</b> Invoice maker <span>For Ajay only &middot; nothing is sent anywhere</span></header>
+<header class="top"><b>AG</b> <i id="topTitle" style="font-style:normal">Invoice maker</i> <span id="topNote">For Ajay only &middot; nothing is sent anywhere</span></header>
 <main class="wrap">
   <form class="panel" id="f" autocomplete="off">
     <h1>Make an invoice</h1>
@@ -67,7 +69,7 @@
       <label for="client">Client name *</label><input id="client" name="client" required maxlength="60">
       <div class="row">
         <div><label for="phone">Mobile (for WhatsApp)</label><input id="phone" name="phone" inputmode="tel" maxlength="15" placeholder="10-digit number"></div>
-        <div><label for="email">Email</label><input id="email" name="email" type="email" maxlength="60"></div>
+        <div><label for="email">Client email</label><input id="email" name="email" type="email" maxlength="60"></div>
       </div>
     </fieldset>
 
@@ -98,6 +100,7 @@
   <section class="preview">
     <div class="paper" id="paper"></div>
     <div class="actions">
+      <button class="btn btn-lime" id="mailBtn" type="button">Email invoice</button>
       <button class="btn btn-lime" id="pdfBtn" type="button">Save as PDF</button>
       <button class="btn btn-lime" id="shareBtn" type="button">Share image (WhatsApp)</button>
       <button class="btn btn-ghost" id="pngBtn" type="button">Download image</button>
@@ -147,7 +150,7 @@
   }
 
   // Packages from data.js
-  const pkgs = (S.packages || []).map((p) => ({ name: p.name, months: parseInt(p.length, 10) || 0 }));
+  const pkgs = (S.packages || []).map((p) => ({ name: p.name, months: parseInt(p.length, 10) || 0, price: Number(String(p.price || "").replace(/[^\d.]/g, "")) || 0 }));
   $("pkg").innerHTML = pkgs.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join("") + '<option value="custom">Other (type a name)</option>';
 
   function nextNo() {
@@ -161,6 +164,7 @@
     $("paid").value = today();
     $("start").value = today();
     fillEnd();
+    fillAmount();
     toggleCustom();
     draw();
     $("msg").textContent = "";
@@ -168,6 +172,11 @@
   function toggleCustom() {
     const c = $("pkg").value === "custom";
     $("custom").hidden = !c; $("customLabel").hidden = !c;
+  }
+  // The package price from data.js fills the amount (Ajay can still change it)
+  function fillAmount() {
+    const p = pkgs[Number($("pkg").value)];
+    if (p && p.price) $("amount").value = p.price;
   }
   function fillEnd() {
     const p = pkgs[Number($("pkg").value)];
@@ -240,9 +249,11 @@
 </svg>`;
   }
 
-  function draw() { $("paper").innerHTML = svg(data()); }
+  let VIEW = null; // set when a client opens the invoice link from the email
+  function draw() { $("paper").innerHTML = svg(VIEW || data()); }
 
   function check() {
+    if (VIEW) return VIEW;
     const d = data();
     if (!d.client) { say("Write the client's name.", true); $("client").focus(); return null; }
     if (!(d.amount > 0)) { say("Write the amount paid.", true); $("amount").focus(); return null; }
@@ -252,6 +263,7 @@
 
   // Remember the number once it is used, so the next invoice gets the next number
   function used(d) {
+    if (VIEW) return;
     if (d.no === nextNo()) write(KEY_NEXT, read(KEY_NEXT, 1) + 1);
     const h = read(KEY_HIST, []).filter((x) => x.no !== d.no);
     h.unshift({ no: d.no, client: d.client, amount: d.amount, date: d.date });
@@ -293,17 +305,51 @@
     return "https://wa.me/" + (n || "") + "?text=" + encodeURIComponent(waText(d));
   }
 
+  // Email: opens the email app with the client's address and the whole invoice filled in. Ajay presses Send.
+  const b64 = (s) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const unb64 = (s) => decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/"))));
+  const KEYS = ["no", "date", "client", "phone", "email", "pkg", "mode", "start", "end", "amount", "method", "paid", "utr", "note"];
+  const viewLink = (d) => location.origin + location.pathname + "#v=" + b64(JSON.stringify(KEYS.map((k) => d[k])));
+  function mailBody(d) {
+    const period = d.start ? nice(d.start) + (d.end ? " to " + nice(d.end) : "") : "";
+    return [
+      "Hi " + d.client + ",", "",
+      "Thank you for your payment. Here is your invoice.", "",
+      "Invoice no: " + d.no,
+      "Date: " + nice(d.date),
+      "Package: " + d.pkg + " (" + d.mode + ")",
+      period ? "Period: " + period : null,
+      "Amount paid: " + money(d.amount) + " (" + words(d.amount) + ")",
+      "Paid by " + d.method + (d.paid ? " on " + nice(d.paid) : ""),
+      d.utr ? "Transaction ID: " + d.utr : null,
+      d.note ? "Note: " + d.note : null, "",
+      "See or download your invoice (PDF):",
+      viewLink(d), "",
+      "Thank you for training with me.",
+      "Ajay Gupta",
+      "IFSA Certified Personal Fitness Coach",
+      "Instagram: @ajay_fitnesscoach3010"
+    ].filter((x) => x !== null).join("\r\n");
+  }
+  $("mailBtn").addEventListener("click", () => {
+    const d = check(); if (!d) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) { say("Write the client's email first.", true); $("email").focus(); return; }
+    used(d);
+    location.href = "mailto:" + d.email + "?subject=" + encodeURIComponent("Invoice " + d.no + " from Ajay Gupta") + "&body=" + encodeURIComponent(mailBody(d));
+    say("Your email app is opening with the invoice filled in. Check it and press Send.");
+  });
+
   $("pdfBtn").addEventListener("click", () => {
     const d = check(); if (!d) return;
     draw(); used(d);
     const old = document.title; document.title = (d.no || "Invoice") + " " + d.client;
     window.print();
     document.title = old;
-    say("In the print window choose \"Save as PDF\", then send the PDF to the client.");
+    say(VIEW ? "In the print window choose \"Save as PDF\"." : "In the print window choose \"Save as PDF\", then send the PDF to the client.");
   });
   $("pngBtn").addEventListener("click", async () => {
     const d = check(); if (!d) return;
-    try { const b = await toBlob(d); download(b, fileName(d)); used(d); say("Image saved. Attach it in WhatsApp."); }
+    try { const b = await toBlob(d); download(b, fileName(d)); used(d); say(VIEW ? "Image saved." : "Image saved. Attach it in WhatsApp."); }
     catch (e) { say("Could not make the image. Use Save as PDF.", true); }
   });
   $("shareBtn").addEventListener("click", async () => {
@@ -327,12 +373,31 @@
   $("newBtn").addEventListener("click", fresh);
 
   f.addEventListener("input", draw);
-  $("pkg").addEventListener("change", () => { toggleCustom(); fillEnd(); draw(); });
+  $("pkg").addEventListener("change", () => { toggleCustom(); fillEnd(); fillAmount(); draw(); });
   $("start").addEventListener("change", () => { fillEnd(); draw(); });
   f.addEventListener("submit", (e) => e.preventDefault());
 
-  fresh();
-  showHistory();
+  // A client who opens the link from the email sees only their invoice, with download buttons
+  const vm = location.hash.match(/^#v=([\w-]+)$/);
+  if (vm) {
+    try {
+      const arr = JSON.parse(unb64(vm[1]));
+      VIEW = {};
+      KEYS.forEach((k, i) => { VIEW[k] = arr[i] == null ? "" : String(arr[i]); });
+      VIEW.amount = parseFloat(VIEW.amount) || 0;
+    } catch (e) { VIEW = null; }
+  }
+  if (VIEW) {
+    document.body.classList.add("viewing");
+    document.title = "Invoice " + VIEW.no + " | Ajay Gupta";
+    $("topTitle").textContent = "Ajay Gupta";
+    $("topNote").textContent = "Your invoice";
+    $("pdfBtn").textContent = "Download PDF";
+    draw();
+  } else {
+    fresh();
+    showHistory();
+  }
 })();
 </script>
 </body>
