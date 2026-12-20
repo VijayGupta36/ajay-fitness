@@ -20,14 +20,15 @@ window.SITE = {
   enquiryEmail: "",
 
   // TRAINING PACKAGES. price "" shows "Ask for price".
-  // Example price: "₹4,000 / month"
+  // Charges from Ajay, 20 Dec 2026: 1 month ₹16,500 / 2 months ₹29,700 / 3 months ₹42,075 / 6 months ₹79,200
   packages: [
     {
       name: "Monthly Coaching",
       length: "1 month",
-      price: "",
+      price: "₹16,500",
       featured: false,
       features: [
+        "12 personal training sessions",
         "Training plan made for your goal",
         "Form and technique guidance",
         "Regular progress check-ins",
@@ -35,12 +36,25 @@ window.SITE = {
       ]
     },
     {
+      name: "2-Month Coaching",
+      length: "2 months",
+      price: "₹29,700",
+      featured: false,
+      features: [
+        "24 personal training sessions",
+        "Everything in Monthly",
+        "Plan updated as you progress",
+        "Online or at the gym"
+      ]
+    },
+    {
       name: "90-Day Transformation",
       length: "3 months",
-      price: "",
+      price: "₹42,075",
       featured: true,
       tag: "Most chosen",
       features: [
+        "36 personal training sessions",
         "Everything in Monthly",
         "One clear goal: fat loss, muscle or strength",
         "Plan updated as you progress",
@@ -50,9 +64,10 @@ window.SITE = {
     {
       name: "Long-Term Coaching",
       length: "6 months",
-      price: "",
+      price: "₹79,200",
       featured: false,
       features: [
+        "72 personal training sessions",
         "Everything in 90-Day Transformation",
         "Step-by-step plan for 6 months",
         "Build habits that stay for life",

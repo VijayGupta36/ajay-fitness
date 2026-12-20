@@ -1,6 +1,6 @@
 /* Service worker: makes the site open fast and work offline once visited.
    When you change any file, raise VERSION so phones get the new copy. */
-const VERSION = "ajay-v6";
+const VERSION = "ajay-v7";
 const FILES = [
   "img/story-early-days.jpg",
   "./",

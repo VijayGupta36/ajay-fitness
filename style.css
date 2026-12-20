@@ -219,7 +219,7 @@ blockquote cite::before { content: "\2014\00a0"; }
 .empty p { margin: 0; color: var(--muted); max-width: 56ch; }
 
 /* Packages */
-.plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; align-items: stretch; }
+.plans { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; align-items: stretch; }
 .plan { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 30px; display: flex; flex-direction: column; position: relative; }
 .plan-feat { background: linear-gradient(180deg, rgba(198, 255, 61, .10), transparent 50%), var(--card); border: 2px solid var(--lime); }
 .plan-tag { position: absolute; top: -13px; left: 30px; background: var(--lime); color: #0b0c0e; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 5px 12px; border-radius: 999px; }
