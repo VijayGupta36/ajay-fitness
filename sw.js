@@ -1,10 +1,11 @@
 /* Service worker: makes the site open fast and work offline once visited.
    When you change any file, raise VERSION so phones get the new copy. */
-const VERSION = "ajay-v5";
+const VERSION = "ajay-v6";
 const FILES = [
   "img/story-early-days.jpg",
   "./",
   "index.html",
+  "invoice.html",
   "style.css",
   "data.js",
   "app.js",
@@ -55,11 +56,13 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(VERSION).then((c) => c.put("index.html", copy));
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(VERSION).then((c) => c.put(req, copy));
+          }
           return res;
         })
-        .catch(() => caches.match("index.html"))
+        .catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match("index.html")))
     );
     return;
   }
